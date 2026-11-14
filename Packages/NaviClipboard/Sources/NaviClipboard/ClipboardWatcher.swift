@@ -53,7 +53,13 @@ final class ClipboardWatcher {
         let app = NSWorkspace.shared.frontmostApplication
         let sourceApp = app?.localizedName
         let bundleID = app?.bundleIdentifier
-        if let text = pasteboard.string(forType: .string) {
+        let files = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        let text = pasteboard.string(forType: .string)
+        let hasImage = !types.isDisjoint(with: [.png, .tiff])
+        let hasRichText = !types.isDisjoint(with: [.rtf, .rtfd, .html])
+        if !files.isEmpty {
+            inbox.add(text: files.map(\.path).joined(separator: "\n"), kind: .file, sourceApp: sourceApp, sourceBundleID: bundleID)
+        } else if let text, !hasImage || hasRichText {
             inbox.add(text: text, sourceApp: sourceApp, sourceBundleID: bundleID)
         } else if let png = pasteboard.data(forType: .png) {
             inbox.add(fileData: png, fileExtension: "png", kind: .image, sourceApp: sourceApp, sourceBundleID: bundleID)

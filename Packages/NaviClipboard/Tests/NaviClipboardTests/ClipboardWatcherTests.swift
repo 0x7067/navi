@@ -24,6 +24,49 @@ final class ClipboardWatcherTests {
         #expect(inbox.items.map(\.text) == ["hello"])
     }
 
+    @Test func savesAFinderFileCopyAsFilesAndPastesThem() throws {
+        let watcher = ClipboardWatcher(inbox: inbox, pasteboard: pasteboard)
+        let file = URL(filePath: "/tmp/navi report.pdf")
+        pasteboard.clearContents()
+        pasteboard.writeObjects([file as NSURL])
+        pasteboard.setString("navi report.pdf", forType: .string)
+        pasteboard.setData(Self.png, forType: .tiff)
+        watcher.check()
+        let item = try #require(inbox.items.first)
+        #expect(item.kind == .file && item.text == file.path)
+
+        _ = Paster.write(item, inbox: inbox, to: pasteboard)
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        #expect(urls == [file])
+    }
+
+    @Test func savesAnImageThatAlsoCarriesItsPathAsAnImage() throws {
+        let watcher = ClipboardWatcher(inbox: inbox, pasteboard: pasteboard)
+        pasteboard.clearContents()
+        pasteboard.setData(Self.png, forType: .png)
+        pasteboard.setString("/Users/me/.local/state/clipfan/images/abc.png", forType: .string)
+        watcher.check()
+        #expect(inbox.items.map(\.kind) == [.image])
+    }
+
+    @Test func savesRichTextWithAPictureAsText() {
+        let watcher = ClipboardWatcher(inbox: inbox, pasteboard: pasteboard)
+        pasteboard.clearContents()
+        pasteboard.setString("A1\tB1", forType: .string)
+        pasteboard.setString("<table><tr><td>A1</td><td>B1</td></tr></table>", forType: .html)
+        pasteboard.setData(Self.png, forType: .png)
+        watcher.check()
+        #expect(inbox.items.map(\.text) == ["A1\tB1"])
+    }
+
+    static let png: Data = {
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        )!
+        return rep.representation(using: .png, properties: [:])!
+    }()
+
     @Test func skipsWhatNaviWroteItself() {
         let watcher = ClipboardWatcher(inbox: inbox, pasteboard: pasteboard)
         pasteboard.clearContents()
