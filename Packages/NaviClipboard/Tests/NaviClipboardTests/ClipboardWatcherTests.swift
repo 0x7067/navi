@@ -59,6 +59,38 @@ final class ClipboardWatcherTests {
         #expect(inbox.items.map(\.text) == ["A1\tB1"])
     }
 
+    @Test func pastesRichTextWithItsFormattingAndAppTypes() throws {
+        let watcher = ClipboardWatcher(inbox: inbox, pasteboard: pasteboard)
+        let custom = NSPasteboard.PasteboardType("com.example.cells")
+        pasteboard.clearContents()
+        pasteboard.setString("bold", forType: .string)
+        pasteboard.setString("<b>bold</b>", forType: .html)
+        pasteboard.setData(Data([1, 2, 3]), forType: custom)
+        watcher.check()
+        let item = try #require(inbox.items.first)
+
+        _ = Paster.write(item, inbox: inbox, to: pasteboard)
+        #expect(pasteboard.string(forType: .string) == "bold")
+        #expect(pasteboard.string(forType: .html) == "<b>bold</b>")
+        #expect(pasteboard.data(forType: custom) == Data([1, 2, 3]))
+    }
+
+    @Test func pastesAnImageWithoutTheTextThatCameWithIt() throws {
+        let watcher = ClipboardWatcher(inbox: inbox, pasteboard: pasteboard)
+        let custom = NSPasteboard.PasteboardType("com.example.layer")
+        pasteboard.clearContents()
+        pasteboard.setData(Self.png, forType: .png)
+        pasteboard.setString("/Users/me/.local/state/clipfan/images/abc.png", forType: .string)
+        pasteboard.setData(Data([7]), forType: custom)
+        watcher.check()
+        let item = try #require(inbox.items.first)
+
+        _ = Paster.write(item, inbox: inbox, to: pasteboard)
+        #expect(pasteboard.data(forType: .png) == Self.png)
+        #expect(pasteboard.data(forType: custom) == Data([7]))
+        #expect(pasteboard.string(forType: .string) == nil)
+    }
+
     static let png: Data = {
         let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
